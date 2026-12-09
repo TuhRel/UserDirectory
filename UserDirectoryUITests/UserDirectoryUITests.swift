@@ -103,6 +103,11 @@ final class UserDirectoryUITests: XCTestCase {
     /// Refresh reloads the data: the loading indicator shows, and the list stays usable.
     @MainActor
     func test6Refresh() {
+        // A longer wait here: tapping and scrolling on the cloud Mac take several seconds,
+        // and the request must still be running when the scroll is checked.
+        app.terminate()
+        app.launchArguments = ["-networkDelay", "8"]
+        app.launch()
         tapLoadUsers()
         waitForList()
         app.buttons["refreshButton"].tap()
