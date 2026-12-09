@@ -11,8 +11,9 @@ final class UserDirectoryUITests: XCTestCase {
         super.setUp()
         continueAfterFailure = false
         app = XCUIApplication()
-        // Wait 4 seconds before each request so the loading indicator can be seen and checked.
-        app.launchArguments = ["-networkDelay", "4"]
+        // Wait 6 seconds before each request so the loading indicator can be seen and checked
+        // (taps on the cloud Mac can take a few seconds to finish).
+        app.launchArguments = ["-networkDelay", "6"]
         app.launch()
     }
 
@@ -32,7 +33,7 @@ final class UserDirectoryUITests: XCTestCase {
     @MainActor
     func test2LoadUsers() {
         tapLoadUsers()
-        XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 3), "loading indicator shows")
+        XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 5), "loading indicator shows")
         takeScreenshot("02-loading")
 
         waitForList()
@@ -106,12 +107,12 @@ final class UserDirectoryUITests: XCTestCase {
         // A longer wait here: tapping and scrolling on the cloud Mac take several seconds,
         // and the request must still be running when the scroll is checked.
         app.terminate()
-        app.launchArguments = ["-networkDelay", "8"]
+        app.launchArguments = ["-networkDelay", "10"]
         app.launch()
         tapLoadUsers()
         waitForList()
         app.buttons["refreshButton"].tap()
-        XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 3), "refresh shows loading")
+        XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 5), "refresh shows loading")
         XCTAssertFalse(app.buttons["refreshButton"].isEnabled, "refresh is off while loading")
         takeScreenshot("10-refreshing")
         // The app stays responsive: the list can still be scrolled while it reloads.
@@ -170,7 +171,7 @@ final class UserDirectoryUITests: XCTestCase {
         caption("Load Users downloads the list with URLSession and async/await.")
         pause(4)
         tapLoadUsers()
-        XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 3))
+        XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 5))
         caption("A loading indicator shows while the request runs.")
         waitForList()
         pause(2)
@@ -230,7 +231,7 @@ final class UserDirectoryUITests: XCTestCase {
         caption("Another invalid URL: a host that doesn't exist.")
         chooseInOptionsMenu("Bad host (no server)", slowly: true)
         app.buttons["retryButton"].tap()
-        XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 3))
+        XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 5))
         let unreachable = NSPredicate(format: "label BEGINSWITH %@", "Couldn't reach the server")
         wait(for: unreachable, on: element("errorMessage"), "connection message", timeout: 30)
         caption("do-catch catches the connection error and explains it.")
