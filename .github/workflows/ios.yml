@@ -1,0 +1,131 @@
+# Builds the Xcode project, tests it in iPhone simulators, and saves the screenshots,
+# a demo video and the test results.
+name: Build and test
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.size }} iPhone, ${{ matrix.appearance }} mode)
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - size: large
+            appearance: light
+          - size: small
+            appearance: dark
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Test the model, networking and ViewModel
+        run: |
+          xcodebuild -version
+          swiftc UserDirectory/Models/*.swift UserDirectory/Services/*.swift \
+            UserDirectory/ViewModels/*.swift LogicTests/main.swift \
+            -o "$RUNNER_TEMP/LogicTests"
+          mkdir -p output
+          set -o pipefail
+          LIVE_API=1 "$RUNNER_TEMP/LogicTests" LogicTests/users.json | tee output/logic-tests.txt
+
+      # Only needed once: the generated project is then committed and used from then on.
+      - name: Create the Xcode project if it is missing
+        run: |
+          if [ ! -d UserDirectory.xcodeproj ]; then
+            brew install xcodegen
+            xcodegen generate
+            ditto -c -k --keepParent UserDirectory.xcodeproj output/UserDirectory.xcodeproj.zip
+          fi
+
+      - name: Start the simulator
+        run: |
+          UDID=$(python3 .github/scripts/pick_simulator.py ${{ matrix.size }})
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl ui "$UDID" appearance ${{ matrix.appearance }}
+
+      - name: Build the app and tests
+        run: |
+          xcodebuild build-for-testing \
+            -project UserDirectory.xcodeproj \
+            -scheme UserDirectory \
+            -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Run the simulator tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project UserDirectory.xcodeproj \
+            -scheme UserDirectory \
+            -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/Results.xcresult" 2>&1 | tee output/ui-tests.txt
+
+      - name: Save the screenshots
+        if: always()
+        run: python3 .github/scripts/export_screenshots.py "$RUNNER_TEMP/Results.xcresult" output/screenshots
+
+      - name: Record the demo
+        if: matrix.size == 'large'
+        run: |
+          set +e
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force output/demo-raw.mp4 \
+            2> output/recorder-log.txt &
+          RECORDER=$!
+          for i in $(seq 1 100); do
+            grep -q "Recording started" output/recorder-log.txt && break
+            sleep 0.1
+          done
+          # The captions in the test output are matched to the video using this time.
+          python3 -c 'import time; print(time.time())' > output/recording-start.txt
+          TEST_RUNNER_USERS_DEMO=1 xcodebuild test-without-building \
+            -project UserDirectory.xcodeproj \
+            -scheme UserDirectory \
+            -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/Demo.xcresult" \
+            -only-testing:UserDirectoryUITests/UserDirectoryUITests/testDemoWalkthrough \
+            > output/demo-log.txt 2>&1
+          STATUS=$?
+          sleep 2
+          kill -INT "$RECORDER"
+          wait "$RECORDER"
+          grep -E "DEMO-CAPTION|Executed|passed|failed|skipped" output/demo-log.txt | tail -30
+          test -s output/demo-raw.mp4 || exit 1
+          exit "$STATUS"
+
+      - name: Save the simulator build
+        if: matrix.size == 'large'
+        run: |
+          APP="$RUNNER_TEMP/DerivedData/Build/Products/Debug-iphonesimulator/UserDirectory.app"
+          ditto -c -k --keepParent "$APP" output/UserDirectory-simulator.zip
+
+      - name: Zip the test results
+        if: always()
+        run: |
+          for R in Results Demo; do
+            if [ -d "$RUNNER_TEMP/$R.xcresult" ]; then
+              ditto -c -k --keepParent "$RUNNER_TEMP/$R.xcresult" "output/$R.xcresult.zip"
+            fi
+          done
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.size }}-${{ matrix.appearance }}
+          path: output
