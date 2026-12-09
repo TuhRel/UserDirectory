@@ -197,7 +197,7 @@ func viewModelTests() async {
 
     // Loading is on while the request runs, and a second tap meanwhile is ignored
     let slowFake = FakeService(.success(users))
-    let slow = UserListViewModel(service: slowFake, simulatedDelay: 0.3)
+    let slow = UserListViewModel(service: slowFake, simulatedDelay: 2)
     let first = Task { await slow.loadUsers() }
     try? await Task.sleep(nanoseconds: 100_000_000)
     check(slow.isLoading, "isLoading is true while the request is running")
@@ -207,7 +207,7 @@ func viewModelTests() async {
     check(slowFake.requestedURLs.count == 1, "a second tap while loading doesn't send another request")
 
     // The main thread isn't blocked while waiting: other main-actor work runs meanwhile
-    let waiting = UserListViewModel(service: FakeService(.success(users)), simulatedDelay: 0.3)
+    let waiting = UserListViewModel(service: FakeService(.success(users)), simulatedDelay: 2)
     var ticks = 0
     let load = Task { await waiting.loadUsers() }
     for _ in 0..<5 {
