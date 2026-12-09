@@ -11,8 +11,8 @@ final class UserDirectoryUITests: XCTestCase {
         super.setUp()
         continueAfterFailure = false
         app = XCUIApplication()
-        // Wait 2 seconds before each request so the loading indicator can be seen.
-        app.launchArguments = ["-networkDelay", "2"]
+        // Wait 4 seconds before each request so the loading indicator can be seen and checked.
+        app.launchArguments = ["-networkDelay", "4"]
         app.launch()
     }
 
@@ -108,10 +108,11 @@ final class UserDirectoryUITests: XCTestCase {
         app.buttons["refreshButton"].tap()
         XCTAssertTrue(element("loadingIndicator").waitForExistence(timeout: 3), "refresh shows loading")
         XCTAssertFalse(app.buttons["refreshButton"].isEnabled, "refresh is off while loading")
+        takeScreenshot("10-refreshing")
         // The app stays responsive: the list can still be scrolled while it reloads.
         XCTAssertTrue(row(1).exists)
         app.collectionViews.firstMatch.swipeUp()
-        takeScreenshot("10-refreshing")
+        XCTAssertTrue(element("loadingIndicator").exists, "still loading after the scroll")
         waitUntilGone(element("loadingIndicator"), timeout: 15)
         XCTAssertTrue(app.buttons["refreshButton"].isEnabled)
         app.collectionViews.firstMatch.swipeDown()   // Back to the top, where the count is.
