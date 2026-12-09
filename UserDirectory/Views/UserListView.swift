@@ -92,8 +92,10 @@ struct UserListView: View {
                 ContentUnavailableView.search(text: viewModel.searchText)
             }
         }
-        .overlay(alignment: .bottom) {
+        .scrollDismissesKeyboard(.immediately)
+        .overlay(alignment: .top) {
             // While reloading, the old list stays on screen and can still be scrolled.
+            // (At the top: on iOS 26 the search bar sits at the bottom of the screen.)
             if viewModel.isLoading {
                 HStack(spacing: 10) {
                     ProgressView()
@@ -103,7 +105,8 @@ struct UserListView: View {
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
                 .background(.regularMaterial, in: Capsule())
-                .padding(.bottom, 16)
+                .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
+                .padding(.top, 8)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("loadingIndicator")
             }
@@ -174,7 +177,6 @@ private struct ErrorStateView: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("retryButton")
         }
-        .accessibilityIdentifier("errorView")
     }
 }
 

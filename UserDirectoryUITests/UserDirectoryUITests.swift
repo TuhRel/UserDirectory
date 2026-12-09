@@ -60,8 +60,8 @@ final class UserDirectoryUITests: XCTestCase {
         takeScreenshot("04-search")
 
         search.typeText("xyz")
-        XCTAssertTrue(app.staticTexts["No Results for \"clemxyz\""].waitForExistence(timeout: 5)
-                      || app.staticTexts["No Results"].exists, "no-match message")
+        let noResults = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "No Results"))
+        XCTAssertTrue(noResults.firstMatch.waitForExistence(timeout: 5), "no-match message")
     }
 
     /// Tapping a user opens the details screen with contact, address and company (creative feature).
@@ -72,10 +72,15 @@ final class UserDirectoryUITests: XCTestCase {
         row(1).tap()
         XCTAssertTrue(element("detailName").waitForExistence(timeout: 5))
         XCTAssertEqual(element("detailName").label, "Leanne Graham")
-        for text in ["@Bret", "hildegard.org", "Gwenborough", "Romaguera-Crona"] {
+        for text in ["@Bret", "hildegard.org"] {
             XCTAssertTrue(anyLabel(contains: text), "details show \(text)")
         }
         takeScreenshot("05-user-details")
+        // The address and company are further down the screen.
+        for text in ["Gwenborough", "Romaguera-Crona"] {
+            XCTAssertTrue(revealLabel(containing: text), "details show \(text)")
+        }
+        takeScreenshot("06-user-details-company")
 
         app.navigationBars.buttons.firstMatch.tap()   // Back
         XCTAssertTrue(row(1).waitForExistence(timeout: 5), "back to the list")
@@ -88,9 +93,11 @@ final class UserDirectoryUITests: XCTestCase {
         waitForList()
         chooseInOptionsMenu("Sort A–Z")
         waitForLabel("10 users, A–Z", on: element("userCount"))
-        // Chelsey Dietrich (id 5) comes first once sorted.
-        XCTAssertLessThan(row(5).frame.minY, row(1).frame.minY, "Chelsey is above Leanne")
-        takeScreenshot("06-sorted-a-z")
+        // Sorted: Chelsey Dietrich (5), Clementina DuBuque (10), Clementine Bauch (3), ...
+        XCTAssertTrue(row(5).exists && row(10).exists && row(3).exists)
+        XCTAssertLessThan(row(5).frame.minY, row(10).frame.minY, "Chelsey is first")
+        XCTAssertLessThan(row(10).frame.minY, row(3).frame.minY, "Clementina before Clementine")
+        takeScreenshot("07-sorted-a-z")
     }
 
     /// Refresh reloads the data: the loading indicator shows, and the list stays usable.
@@ -104,9 +111,10 @@ final class UserDirectoryUITests: XCTestCase {
         // The app stays responsive: the list can still be scrolled while it reloads.
         XCTAssertTrue(row(1).exists)
         app.collectionViews.firstMatch.swipeUp()
-        takeScreenshot("09-refreshing")
+        takeScreenshot("10-refreshing")
         waitUntilGone(element("loadingIndicator"), timeout: 15)
         XCTAssertTrue(app.buttons["refreshButton"].isEnabled)
+        app.collectionViews.firstMatch.swipeDown()   // Back to the top, where the count is.
         waitForLabel("10 users", on: element("userCount"))
     }
 
@@ -121,7 +129,7 @@ final class UserDirectoryUITests: XCTestCase {
         XCTAssertTrue(element("errorMessage").waitForExistence(timeout: 15))
         XCTAssertTrue(element("errorMessage").label.contains("HTTP 404"), element("errorMessage").label)
         XCTAssertTrue(app.buttons["retryButton"].exists)
-        takeScreenshot("07-error-bad-path")
+        takeScreenshot("08-error-bad-path")
 
         // Back to the valid URL, then Try Again: the users load.
         chooseInOptionsMenu("Valid URL")
@@ -138,7 +146,7 @@ final class UserDirectoryUITests: XCTestCase {
         XCTAssertTrue(element("errorMessage").waitForExistence(timeout: 30))
         XCTAssertTrue(element("errorMessage").label.hasPrefix("Couldn't reach the server"),
                       element("errorMessage").label)
-        takeScreenshot("08-error-bad-host")
+        takeScreenshot("09-error-bad-host")
     }
 
     // MARK: Demo recording
@@ -182,8 +190,9 @@ final class UserDirectoryUITests: XCTestCase {
         }
         waitForLabel("2 of 10 users", on: element("userCount"))
         pause(7)
-        app.buttons["Cancel"].tap()
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
         waitForLabel("10 users", on: element("userCount"))
+        app.collectionViews.firstMatch.swipeDown(velocity: .slow)   // Hides the keyboard.
         pause(2)
 
         caption("Sort A–Z from the Options menu (creative feature).")
@@ -249,6 +258,18 @@ final class UserDirectoryUITests: XCTestCase {
     private func anyLabel(contains text: String) -> Bool {
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch.exists
+    }
+
+    /// Scrolls down (up to 4 times) until some text containing `text` is on screen.
+    @MainActor
+    private func revealLabel(containing text: String) -> Bool {
+        let item = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        for _ in 0..<4 {
+            if item.exists && item.isHittable { return true }
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        }
+        return item.exists && item.isHittable
     }
 
     @MainActor

@@ -12,12 +12,15 @@ struct UserRowView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(user.name)
                     .font(.headline)
-                Label(user.email, systemImage: "envelope")
-                Label(user.phone, systemImage: "phone")
+                    .foregroundStyle(.primary)
+                Group {
+                    Label(user.email, systemImage: "envelope")
+                    Label(user.phone, systemImage: "phone")
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .labelStyle(RowLabelStyle())
             }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .labelStyle(RowLabelStyle())
         }
         .padding(.vertical, 4)
     }
