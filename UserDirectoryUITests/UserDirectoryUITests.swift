@@ -198,7 +198,8 @@ final class UserDirectoryUITests: XCTestCase {
         pause(7)
         search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
         waitForLabel("10 users", on: element("userCount"))
-        app.collectionViews.firstMatch.swipeDown(velocity: .slow)   // Hides the keyboard.
+        pause(1)
+        closeSearch()
         pause(2)
 
         caption("Sort A–Z from the Options menu (creative feature).")
@@ -276,6 +277,17 @@ final class UserDirectoryUITests: XCTestCase {
             app.collectionViews.firstMatch.swipeUp(velocity: .slow)
         }
         return item.exists && item.isHittable
+    }
+
+    /// Closes the search bar. On iOS 26 the navigation bar (with the Options and Refresh
+    /// buttons) is hidden while searching; its close button is labeled "close".
+    @MainActor
+    private func closeSearch() {
+        for label in ["close", "Close", "Cancel"] where app.buttons[label].exists {
+            app.buttons[label].tap()
+            break
+        }
+        XCTAssertTrue(app.buttons["optionsMenu"].waitForExistence(timeout: 5), "search closed")
     }
 
     @MainActor
