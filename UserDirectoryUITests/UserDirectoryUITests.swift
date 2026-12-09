@@ -297,10 +297,13 @@ final class UserDirectoryUITests: XCTestCase {
         button.tap()
     }
 
-    /// Waits for the downloaded list (the request goes over the internet).
+    /// Waits for the downloaded list (the request goes over the internet). Looks for any
+    /// user row, because when the list is sorted or scrolled, user 1 may be off screen.
     @MainActor
     private func waitForList(file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(row(1).waitForExistence(timeout: 20), "the user list appears",
+        let anyRow = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "row-")).firstMatch
+        XCTAssertTrue(anyRow.waitForExistence(timeout: 30), "the user list appears",
                       file: file, line: line)
     }
 

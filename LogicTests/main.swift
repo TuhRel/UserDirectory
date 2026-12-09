@@ -109,6 +109,8 @@ check(msg(OtherError()) == "Something went wrong. Please try again.", "any other
 
 check(APIEndpoint.valid.url.absoluteString == "https://jsonplaceholder.typicode.com/users",
       "the valid URL is the one in the assignment")
+check(UserService().session.configuration.timeoutIntervalForRequest == 20,
+      "requests give up after 20 seconds")
 check(APIEndpoint.allCases.map(\.name) == ["Valid URL", "Bad path (404)", "Bad host (no server)"],
       "menu names")
 

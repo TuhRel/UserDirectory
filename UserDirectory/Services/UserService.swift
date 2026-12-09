@@ -21,7 +21,15 @@ protocol UserFetching {
 }
 
 struct UserService: UserFetching {
-    var session: URLSession = .shared
+    var session: URLSession = UserService.makeSession()
+
+    /// A session that gives up after 20 seconds without an answer (the default is 60), so a
+    /// stuck connection turns into the friendly error message sooner.
+    static func makeSession() -> URLSession {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 20
+        return URLSession(configuration: configuration)
+    }
 
     func fetchUsers(from url: URL) async throws -> [User] {
         // `await` suspends this function until the download finishes. The main thread
